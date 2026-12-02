@@ -1,0 +1,11 @@
+{
+  "type": "preload-native",
+  "name": "CommandMacro",
+  "author": "YourName",
+  "description": "Custom Alt+key command macros (up to 50 slots), with a draggable in-game editor.",
+  "version": "1.0.0",
+  "entry": "libCommandMacro.so",
+  "minecraft_versions": ["1.26.*"],
+  "overwrite_files": [],
+  "overwrite_folders": []
+}
