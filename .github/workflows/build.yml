@@ -1,0 +1,62 @@
+name: Build CommandMacro.levipack
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:        # lets you press "Run workflow" manually
+
+permissions:
+  contents: write           # needed to attach the .levipack to a Release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: latest
+
+      - name: Set up Android NDK r28c
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r28c
+
+      - name: Cache xmake packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.xmake
+          key: xmake-${{ runner.os }}-${{ hashFiles('xmake.lua') }}
+
+      - name: Configure
+        run: xmake f -y -p android -a arm64-v8a -m release --ndk="${{ steps.ndk.outputs.ndk-path }}"
+
+      - name: Build
+        run: xmake -y -v
+
+      - name: Show package contents
+        run: |
+          ls -la dist
+          unzip -l dist/CommandMacro.levipack
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CommandMacro
+          path: |
+            dist/CommandMacro.levipack
+            build/android/arm64-v8a/release/libCommandMacro.so
+
+      - name: Publish release (only when you push a tag like v1.0.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/CommandMacro.levipack
+          
