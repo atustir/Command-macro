@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 #include <android/keycodes.h>
-#include <nlohmann/json.hpp>
+#include "Config.h" // MacroEntry + ModConfig (the saved settings)
 
 namespace macro {
 
@@ -13,28 +13,13 @@ inline constexpr int kMaxMacros = 50;
 // unregisterModule(), and as the moduleId passed to submitDrawCommands()).
 inline constexpr const char* kModuleId = "command_macro.main";
 
-// One configurable command macro: a command string + the key that fires it
-// (while the start key is held), matching vanilla's Alt+key command macro.
-struct MacroEntry {
-    std::string command;      // e.g. "/give @s diamond 1" - sent exactly as typed
-    int triggerKeyCode = 0;   // Android AKEYCODE_* value, 0 = unbound
-    bool enabled = true;      // lets the player disable a slot without deleting it
+// The saved settings. Defined in Config.h (kept free of Android headers so the
+// build can also compile it on the build machine); the rest of the mod calls it
+// CommandMacroConfig.
+using CommandMacroConfig = ModConfig;
 
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(MacroEntry, command, triggerKeyCode, enabled)
-};
-
-// Plain struct config, following the template's ModConfig convention
-// (see src/mod/Config.h in levilauncher-android-mod-template) - loaded and
-// saved through pl::config::ConfigFile<CommandMacroConfig>.
-struct CommandMacroConfig {
-    int startKeyCode = AKEYCODE_ALT_LEFT; // user-rebindable "start key", defaults to Alt
-    bool overlayEnabled = false;          // the ONE thing exposed in the in-game Mod Menu
-    float overlayX = 48.f;                // remembered panel position (for dragging)
-    float overlayY = 140.f;
-    std::vector<MacroEntry> macros;       // up to kMaxMacros entries
-
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE(CommandMacroConfig, startKeyCode, overlayEnabled,
-                                    overlayX, overlayY, macros)
-};
+// Config.h hard-codes the default start key as a plain number; make sure that is
+// still Left Alt in the Android headers the mod is actually built against.
+static_assert(AKEYCODE_ALT_LEFT == 57, "ModConfig::startKeyCode default must be AKEYCODE_ALT_LEFT");
 
 } // namespace macro

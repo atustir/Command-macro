@@ -2,17 +2,21 @@
 
 namespace macro {
 
-void MacroEngine::load(const std::filesystem::path& configPath) {
-    // The tutorial and the camera-overhaul example both load/create a typed
-    // config through pl::config::ConfigFile<T>; the exact factory name
-    // wasn't visible in what I could fetch, so this is the one call to
-    // double check against <pl/Config.hpp> - everything downstream only
-    // needs mConfigFile->value() to work, which the docs example confirms.
-    mConfigFile = std::make_unique<pl::config::ConfigFile<CommandMacroConfig>>(configPath);
+bool MacroEngine::load(const std::filesystem::path& configPath) {
+    mConfigFile = pl::config::ConfigFile<CommandMacroConfig>(
+        CommandMacroConfig{}, configPath, configPath.parent_path() / "config.schema.json");
+    const bool ok = mConfigFile.load(); // creates the file with defaults if it doesn't exist yet
+
+    // A hand-edited config must not be able to exceed the 50 slot limit.
+    auto& macros = mConfigFile.value().macros;
+    if (macros.size() > static_cast<size_t>(kMaxMacros)) macros.resize(kMaxMacros);
+
+    mHeld.clear();
+    return ok;
 }
 
 void MacroEngine::save() {
-    if (mConfigFile) mConfigFile->save();
+    mConfigFile.save();
 }
 
 std::vector<std::string> MacroEngine::onKeyEvent(int keyCode, bool isDown) {

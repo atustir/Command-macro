@@ -1,26 +1,28 @@
 #pragma once
 #include <cstddef>
 #include <filesystem>
-#include <memory>
+#include <string>
 #include <unordered_set>
+#include <vector>
 #include <pl/Config.hpp>
 #include "CommandMacroTypes.h"
 
 namespace macro {
 
-// Owns the persisted config (via pl::config::ConfigFile<T>, confirmed by
-// https://levimc.org/LeviLamina/developer_guides/android/api/config/ and by
-// the official tutorial) and the start-key + trigger-key gating logic.
-// No drawing, no raw command dispatch - see CommandMacroMod::dispatchCommand
-// for that (the one piece that still needs a real engine hook).
+// Owns the persisted config (via pl::config::ConfigFile<T>) and the
+// start-key + trigger-key gating logic. No drawing and no command sending:
+// onKeyEvent() only returns the commands to send, and CommandMacroMod hands
+// them to CommandSender.
 class MacroEngine {
 public:
-    // path: typically getSelf().getConfigDir() / "config.json".
-    void load(const std::filesystem::path& configPath);
+    // path: typically getSelf().getConfigDir() / "config.json". Missing or broken
+    // files are replaced with the defaults. Returns false only if reading/writing
+    // the file failed - config() is still valid (defaults) in that case.
+    bool load(const std::filesystem::path& configPath);
     void save();
 
-    CommandMacroConfig& config() { return mConfigFile->value(); }
-    const CommandMacroConfig& config() const { return mConfigFile->value(); }
+    CommandMacroConfig& config() { return mConfigFile.value(); }
+    const CommandMacroConfig& config() const { return mConfigFile.value(); }
 
     // Feed every raw key event here, UNLESS the overlay is currently
     // capturing a new keybind (see MacroOverlay::isCapturingKey()).
@@ -35,11 +37,9 @@ public:
     void removeMacro(size_t index);
 
 private:
-    // ConfigFile<T>'s exact factory call isn't confirmed from the docs
-    // (only that you access the loaded value via ->value()) - see
-    // README_INTEGRATION.md. Everything else in this class only touches
-    // config() above, so a fix here is the only place it propagates from.
-    std::unique_ptr<pl::config::ConfigFile<CommandMacroConfig>> mConfigFile;
+    // Starts out holding the defaults with no file path (so config() is always
+    // usable); load() replaces it with one that reads/writes the real file.
+    pl::config::ConfigFile<CommandMacroConfig> mConfigFile{CommandMacroConfig{}, {}, {}};
     std::unordered_set<int> mHeld; // currently-held key codes, for edge detection
 };
 

@@ -16,8 +16,11 @@ CommandMacroMod::CommandMacroMod() : mSelf(*ll::mod::NativeMod::current()) {}
 
 bool CommandMacroMod::load() {
     auto& self = getSelf();
-    std::filesystem::create_directories(self.getConfigDir());
-    mEngine.load(self.getConfigDir() / "config.json");
+    std::error_code ec;
+    std::filesystem::create_directories(self.getConfigDir(), ec);
+    if (!mEngine.load(self.getConfigDir() / "config.json")) {
+        self.getLogger().warn("Could not read or write config.json - using default settings.");
+    }
 
     if (!assets::registerAll()) {
         self.getLogger().info("Failed to register one or more overlay images");

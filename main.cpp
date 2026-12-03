@@ -1,3 +1,3 @@
-#include "mod/CommandMacroMod.h"
+#include "CommandMacroMod.h"
 
 PL_REGISTER_MOD(macro::CommandMacroMod, macro::CommandMacroMod::instance())
