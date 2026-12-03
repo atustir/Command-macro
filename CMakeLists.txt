@@ -33,12 +33,13 @@ set(MOD_SOURCES
 
 include(FetchContent)
 
-# 0.2.3 is the first SDK release with pl::input::registerTextInputCallback,
-# which the in-game editor uses for typing commands.
+# Tag 0.2.3 has the old pl::modmenu::ModuleInfo layout (no onKeybind); launcher 1.7.x
+# reads past it and crashes in registerModule. Track main (needs registerTextInputCallback,
+# 0.2.3+); once a build is verified in game, pin GIT_TAG to the commit printed below.
 FetchContent_Declare(
     preloader_android
     GIT_REPOSITORY https://github.com/LiteLDev/preloader-android.git
-    GIT_TAG 0.2.3
+    GIT_TAG main
     SOURCE_SUBDIR cmake/preloader-sdk
 )
 FetchContent_Declare(
@@ -68,6 +69,12 @@ FetchContent_MakeAvailable(preloader_android nlohmann_json boost_pfr magic_enum 
 
 FetchContent_GetProperties(preloader_android)
 set(LEVI_PRELOADER_INCLUDE_DIR "${preloader_android_SOURCE_DIR}/include")
+find_package(Git QUIET)
+if(GIT_FOUND)
+    execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${preloader_android_SOURCE_DIR}" rev-parse HEAD
+                    OUTPUT_VARIABLE LEVI_SDK_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    message(STATUS "preloader-android commit: ${LEVI_SDK_COMMIT}")
+endif()
 
 # ---------------------------------------------------------------------------
 # Step 1 (runs on the build machine, not Android): a tiny program that writes the
