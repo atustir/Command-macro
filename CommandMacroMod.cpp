@@ -61,6 +61,8 @@ bool CommandMacroMod::load() {
         return false;
     });
 
+    self.getLogger().info("load ok, mod id '{}'", self.getId());
+
     return true;
 }
 
@@ -77,11 +79,13 @@ bool CommandMacroMod::enable() {
                   })
                   .registerModule();
 
+    getSelf().getLogger().info("enable: registerModule returned {}, id '{}', module '{}'", ok, getSelf().getId(), kModuleId);
     mOverlay.rebuildAndSubmit(); // push current state (handles overlayEnabled == true on load)
     return ok;
 }
 
 bool CommandMacroMod::disable() {
+    getSelf().getLogger().info("disable");
     pl::modmenu::unregisterModule(kModuleId);
     CommandSender::instance().clear(); // don't let a queued command fire after the mod is disabled
     mEngine.save();
