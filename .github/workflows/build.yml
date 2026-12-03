@@ -5,10 +5,10 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch:        # lets you press "Run workflow" manually
 
 permissions:
-  contents: write
+  contents: write           # needed to attach the .levipack to a Release
 
 jobs:
   build:
@@ -19,6 +19,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''   # skip its default 'tools' package (fails with cmdline-tools 16); the next step installs what we need
 
       - name: Install Android NDK and build tools
         run: |
@@ -26,12 +28,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ninja-build
 
+      # Step 1: build and run a small helper ON THE RUNNER that writes the default
+      # config.json + config.schema.json (they get packed into the .levipack).
       - name: Generate default config
         run: |
           cmake -S . -B build-config -G Ninja
           cmake --build build-config --target levi_generate_config
           ls -la build-config/generated-config
 
+      # Step 2: cross-compile the mod for Android (arm64) and zip it as a .levipack.
       - name: Build Android package
         run: |
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -61,3 +66,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: CommandMacro.levipack
+          
