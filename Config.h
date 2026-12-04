@@ -25,6 +25,8 @@ struct ModConfig {
   bool firstRunDone = false;
   float overlayX = 48.f;
   float overlayY = 140.f;
+  int uiScalePercent = 240;
+  bool cursorMode = true;
   std::vector<MacroEntry> macros;
 };
 
@@ -51,6 +53,10 @@ template <> struct pl::config::Schema<macro::ModConfig> {
       return {.title = "Editor X", .description = "Saved position of the editor panel."};
     if (name == "overlayY")
       return {.title = "Editor Y", .description = "Saved position of the editor panel."};
+    if (name == "uiScalePercent")
+      return {.title = "UI size (%)", .description = "Size of the editor panel (100-350)."};
+    if (name == "cursorMode")
+      return {.title = "Mouse cursor mode", .description = "Shows a cursor and blocks game camera/touch input while the editor is visible."};
     if (name == "macros")
       return {.title = "Macros", .description = "Up to 50 command macros."};
     return {};

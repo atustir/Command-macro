@@ -1,67 +1,67 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
+#include <mutex>
 #include <string>
 #include <pl/Input.hpp>
 #include "MacroEngine.h"
 
 namespace macro {
 
-// The custom, toggleable, draggable editor, drawn via
-// pl::modmenu::submitDrawCommands() against kModuleId's HUD overlay -
-// confirmed real at
-// https://levimc.org/LeviLamina/developer_guides/android/api/mod_menu/ -
-// so it survives opening a chest/inventory/etc. exactly like any other
-// mod's HUD overlay. Rebuilt and resubmitted on every state change rather
-// than once per frame, since submitDrawCommands() replaces a static list
-// rather than being driven by a frame callback.
 class MacroOverlay {
 public:
     explicit MacroOverlay(MacroEngine& engine) : mEngine(engine) {}
 
-    // Call once after config is loaded, and again whenever overlayEnabled
-    // flips, to push the current (or an empty, to hide it) draw list.
     void rebuildAndSubmit();
-
-    // Call from CommandMacroMod's pl::input::registerTouchCallback.
     bool onTouch(const pl::input::TouchEvent& e);
+    bool onMouseButton(int button, bool isDown);
 
     bool isCapturingKey() const { return mCapture != Capture::None; }
-    // Call instead of MacroEngine::onKeyEvent() while isCapturingKey() is true.
     void captureKey(int keyCode);
 
-    // Call from CommandMacroMod's pl::input::registerTextInputCallback,
-    // after pl::input::showKeyboard() was used to start editing a command.
-    bool isAwaitingText() const { return mPendingTextMacroIndex != SIZE_MAX; }
-    void onTextCommitted(const std::string& text);
+    bool isEditing() const { return mEditIndex != SIZE_MAX; }
+    bool onEditKey(const pl::input::KeyEvent& e);
+    void onTextInput(const std::string& text);
+    void finishEdit(bool commit);
 
 private:
     enum class Capture { None, StartKey, MacroTrigger };
 
-    MacroEngine& mEngine;
+    struct Rect { float x = 0, y = 0, w = 0, h = 0; };
+    struct Layout {
+        float s, pw, headerH, rowH, footerH, bodyH, chipH, text, pad;
+        float panelH() const { return headerH + bodyH + footerH; }
+    };
+    struct HeaderChips { Rect minus, plus, mouse, start; };
 
-    // Panel drag state.
+    Layout layout() const;
+    HeaderChips headerChips(const Layout& l, float px, float py) const;
+    bool handlePointer(int action, float x, float y);
+    void startEdit(size_t index);
+    void appendUtf8(unsigned int cp);
+    void popUtf8();
+    long long nowMs() const;
+
+    MacroEngine& mEngine;
+    mutable std::recursive_mutex mMu;
+
     bool mDragging = false;
     float mDragDX = 0.f, mDragDY = 0.f;
-
-    // Body scroll state.
     bool mScrolling = false;
-    float mScrollTouchStartY = 0.f;
-    float mScrollStartOffset = 0.f;
-    float mScrollOffset = 0.f;
+    float mScrollTouchStartY = 0.f, mScrollStartOffset = 0.f, mScrollOffset = 0.f;
 
     Capture mCapture = Capture::None;
     size_t mCaptureMacroIndex = 0;
-    size_t mPendingTextMacroIndex = SIZE_MAX;
 
-    // Layout constants, all in screen pixels.
-    static constexpr float kPanelWidth = 320.f;
-    static constexpr float kHeaderH = 32.f;
-    static constexpr float kRowH = 56.f;
-    static constexpr float kFooterH = 36.f;
-    static constexpr float kVisibleBodyH = 360.f;
+    size_t mEditIndex = SIZE_MAX;
+    std::string mEditBuf;
+    bool mShift = false;
+    long long mLastKeyCharMs = 0;
 
-    float panelHeight() const;
-    size_t rowAt(float bodyLocalY) const; // index of the row under a body-local y, or SIZE_MAX
+    bool mHavePointer = false;
+    float mCursorX = 0.f, mCursorY = 0.f;
+    long long mLastTouchDownMs = 0;
+    long long mLastSubmitMs = 0;
 };
 
 } // namespace macro

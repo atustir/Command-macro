@@ -3,10 +3,8 @@
 
 namespace macro::assets {
 
-// registerAll() adds the names of failed registrations to *failed (comma separated).
 bool registerAll(std::string* failed = nullptr);
 
-// No filled-rect draw command exists: flat colours are 1x1 images stretched by Image commands.
 inline constexpr const char* kPanelBg = "cmdmacro.px.panel_bg";
 inline constexpr const char* kHeaderBg = "cmdmacro.px.header_bg";
 inline constexpr const char* kRowBgA = "cmdmacro.px.row_bg_a";
@@ -16,7 +14,13 @@ inline constexpr const char* kKeyChipOn = "cmdmacro.px.key_chip_on";
 inline constexpr const char* kAccent = "cmdmacro.px.accent";
 inline constexpr const char* kDisabled = "cmdmacro.px.disabled";
 inline constexpr const char* kDanger = "cmdmacro.px.danger";
+inline constexpr const char* kEditBox = "cmdmacro.px.edit_box";
+inline constexpr const char* kEditActive = "cmdmacro.px.edit_active";
+inline constexpr const char* kCursor = "cmdmacro.img.cursor";
 
 inline constexpr const char* kFont = "cmdmacro.font.main";
+
+inline constexpr float kCursorW = 12.f;
+inline constexpr float kCursorH = 19.f;
 
 } // namespace macro::assets
