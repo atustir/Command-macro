@@ -6,6 +6,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <pl/Input.hpp>
 #include <pl/ModMenu.hpp>
@@ -17,12 +18,14 @@ namespace macro {
 namespace {
 
 constexpr int kMaxTouchLogs = 6;
-constexpr int kMaxKeyLogs = 4;
+constexpr int kMaxKeyLogs = 60;
 constexpr int kMaxTextLogs = 8;
-constexpr int kMaxMouseLogs = 8;
+constexpr int kMaxMouseLogs = 20;
+constexpr int kMaxMoveLogs = 12;
 constexpr const char* kShowUiKey = "showUi";
 constexpr const char* kScaleKey = "uiScale";
 constexpr const char* kCursorKey = "cursorMode";
+constexpr const char* kToggleKey = "toggleUi";
 
 std::atomic<bool> gAssetsOk{false};
 
@@ -91,7 +94,9 @@ bool CommandMacroMod::load() {
 
   CommandSender::instance().install([this](const std::string& message) {
     getSelf().getLogger().info("{}", message);
+    diag(getSelf().getDataDir(), message);
   });
+  diag(self.getDataDir(), std::string("sender ready=") + (CommandSender::instance().isReady() ? "true" : "false"));
 
   // Input callbacks have no unregister API: register once here, never in enable().
   pl::input::registerKeyCallback([this](const pl::input::KeyEvent& e) {
@@ -111,6 +116,10 @@ bool CommandMacroMod::load() {
   pl::input::registerTouchCallback([this](const pl::input::TouchEvent& e) {
     static std::atomic<int> sTouchLogs{0};
     static std::atomic<bool> sResubmitted{false};
+    static std::atomic<int> sMoveLogs{0};
+    if (e.action == 2 && sMoveLogs.fetch_add(1) < kMaxMoveLogs) {
+      diag(getSelf().getDataDir(), "touch move x=" + std::to_string(e.x) + " y=" + std::to_string(e.y));
+    }
     if (e.action == 0) {
       auto& cfg = mEngine.config();
       if (sTouchLogs.fetch_add(1) < kMaxTouchLogs) {
@@ -173,6 +182,7 @@ bool CommandMacroMod::enable() {
       .defaultEnabled(cfg.overlayEnabled)
       .config(kShowUiKey, "Show editor", pl::modmenu::ConfigType::Toggle, cfg.overlayEnabled ? "true" : "false", "", "")
       .config(kCursorKey, "Mouse cursor mode", pl::modmenu::ConfigType::Toggle, cfg.cursorMode ? "true" : "false", "", "")
+      .config(kToggleKey, "Toggle editor key", pl::modmenu::ConfigType::Keybind, "", "", "")
       .config(kScaleKey, "UI size (%)", pl::modmenu::ConfigType::SliderInt, std::to_string(cfg.uiScalePercent), "100", "350")
       .onToggle([](std::string_view moduleId, bool enabled) {
         auto& mod = CommandMacroMod::instance();
@@ -201,7 +211,21 @@ bool CommandMacroMod::enable() {
         mod.mEngine.save();
         mod.mOverlay.rebuildAndSubmit();
       })
-      .onKeybind([](auto&&...) {})
+      .onKeybind([](auto&&... args) {
+        if constexpr (sizeof...(args) == 3) {
+          auto t = std::forward_as_tuple(args...);
+          const std::string k = asText(std::get<1>(t));
+          const bool down = static_cast<bool>(std::get<2>(t));
+          auto& mod = CommandMacroMod::instance();
+          diag(mod.getSelf().getDataDir(), "onKeybind key=" + k + " down=" + (down ? "1" : "0"));
+          if (!down || k != kToggleKey) return;
+          auto& c = mod.mEngine.config();
+          c.overlayEnabled = !c.overlayEnabled;
+          pl::modmenu::setModuleEnabled(kModuleId, c.overlayEnabled);
+          mod.mEngine.save();
+          mod.mOverlay.rebuildAndSubmit();
+        }
+      })
       .registerModule();
 
   getSelf().getLogger().info("enable: registerModule returned {}, id '{}', module '{}'", ok, getSelf().getId(), kModuleId);
@@ -230,12 +254,16 @@ void CommandMacroMod::onKeyEvent(int keyCode, bool isDown) {
   if (commands.empty()) return;
 
   auto& sender = CommandSender::instance();
+  diag(getSelf().getDataDir(), "macro matched key=" + std::to_string(keyCode) + " commands=" +
+       std::to_string(commands.size()) + " senderReady=" + (sender.isReady() ? "true" : "false"));
   if (!sender.isReady()) {
     getSelf().getLogger().info("Macro not sent: command sending is unavailable on this Minecraft build.");
     return;
   }
   for (auto& command : commands) {
-    sender.enqueue(std::move(command));
+    const std::string shown = command;
+    const bool queued = sender.enqueue(std::move(command));
+    diag(getSelf().getDataDir(), "enqueue '" + shown + "' -> " + (queued ? "queued" : "rejected"));
   }
 }
 

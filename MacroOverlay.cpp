@@ -27,6 +27,7 @@ DrawCommand imageRect(float x, float y, float w, float h, const char* imageId) {
   c.type = DrawCommandType::Image;
   c.x = x; c.y = y; c.w = w; c.h = h;
   c.imageId = imageId;
+  c.color = kTextColor;
   return c;
 }
 
